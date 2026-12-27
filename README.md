@@ -93,11 +93,9 @@ node --test
 
 ## Deployment (GitHub Pages)
 
-This repo ships `.github/workflows/pages.yml` using `actions/upload-pages-artifact` +
-`actions/deploy-pages` (with `pages: write` / `id-token: write` permissions and the
-`github-pages` environment), plus `.github/workflows/ci.yml` running `node --test` on push/PR.
-To publish: push to GitHub, then in **Settings → Pages** set the source to **GitHub Actions**.
-Every push to `main` then deploys the static site automatically.
+GitHub Pages serves the repository root directly: in **Settings → Pages** set
+the source to **Deploy from a branch**, branch `main`, folder `/ (root)`.
+Every push to `main` then republishes the static site automatically.
 
 ## Production upgrade path
 
