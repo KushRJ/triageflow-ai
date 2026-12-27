@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TriageFlow AI — Ticket &amp; Document Triage Engine</title>
+<meta name="description" content="Classify, prioritise, mask PII in, and route support tickets entirely in your browser. By Kush Jain.">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <p class="eyebrow">Kush Jain · Data Scientist, production GenAI</p>
+    <h1>TriageFlow <span class="accent">AI</span></h1>
+    <p class="lede">Ticket &amp; document triage engine: category, priority, sentiment, entity extraction with PII masking, queue routing and SLA — for a whole batch in one click.</p>
+    <p class="badge" role="note">Rule + statistical classifier — runs 100% in your browser, no LLM, no API keys</p>
+    <p class="privacy-note"><strong>Private by design:</strong> nothing you paste or upload leaves this page. Emails and phone numbers are masked in every output and export.</p>
+    <nav aria-label="Project links">
+      <a href="https://github.com/KushRJ/triageflow-ai">GitHub repository</a>
+      <a href="https://kushrj.github.io">Portfolio</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="panel" aria-labelledby="input-heading">
+    <h2 id="input-heading">1 · Add tickets</h2>
+    <div class="tabs" role="tablist" aria-label="Input mode">
+      <button type="button" role="tab" id="tab-single" aria-selected="true" aria-controls="panel-single">Single ticket</button>
+      <button type="button" role="tab" id="tab-batch" aria-selected="false" aria-controls="panel-batch" tabindex="-1">CSV batch</button>
+    </div>
+
+    <div id="panel-single" role="tabpanel" aria-labelledby="tab-single">
+      <label for="single-input">Paste one ticket</label>
+      <textarea id="single-input" rows="5" placeholder="e.g. I was double charged ₹2,499 for order ORD-78451. Please fix this urgently — priya@example.com"></textarea>
+      <div class="actions">
+        <button type="button" class="primary" id="run-single">Triage ticket</button>
+      </div>
+    </div>
+
+    <div id="panel-batch" role="tabpanel" aria-labelledby="tab-batch" hidden>
+      <label for="csv-input">Paste CSV (columns: <code>id</code>, <code>subject</code>, <code>body</code> — or just <code>text</code>; quoted fields supported)</label>
+      <textarea id="csv-input" rows="7" spellcheck="false" placeholder="id,subject,body&#10;T-1,&quot;Refund pending&quot;,&quot;Refund of ₹1,299 for ORD-43019 not received&quot;"></textarea>
+      <div class="actions">
+        <button type="button" class="primary" id="run-batch">Triage batch</button>
+        <input type="file" id="csv-file" accept=".csv,text/csv,text/plain">
+        <label class="file-label" for="csv-file">Upload .csv file</label>
+      </div>
+    </div>
+
+    <div class="actions samples-row">
+      <button type="button" id="load-samples">Load samples (24 labelled tickets)</button>
+      <button type="button" id="clear-all">Clear</button>
+    </div>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <p id="error" class="error" role="alert" aria-live="assertive" hidden></p>
+  </section>
+
+  <section class="panel" aria-labelledby="dashboard-heading">
+    <h2 id="dashboard-heading">2 · Dashboard</h2>
+    <div id="empty-state" class="empty">
+      <p>No tickets triaged yet. Paste a ticket, drop in a CSV batch, or load the bundled samples to see category and priority breakdowns here.</p>
+    </div>
+    <div id="dashboard" hidden>
+      <dl class="stats" id="stats"></dl>
+      <div class="charts">
+        <figure>
+          <figcaption>Tickets by category</figcaption>
+          <canvas id="category-chart" height="240" role="img" aria-label="Bar chart of tickets by category"></canvas>
+        </figure>
+        <figure>
+          <figcaption>Tickets by priority</figcaption>
+          <canvas id="priority-chart" height="240" role="img" aria-label="Donut chart of tickets by priority"></canvas>
+        </figure>
+      </div>
+      <div id="accuracy" class="accuracy" hidden></div>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="results-heading">
+    <h2 id="results-heading">3 · Results</h2>
+    <div class="filters">
+      <div>
+        <label for="filter-search">Search results</label>
+        <input type="search" id="filter-search" placeholder="order id, queue, keyword…">
+      </div>
+      <div>
+        <label for="filter-category">Category</label>
+        <select id="filter-category"><option value="">All categories</option></select>
+      </div>
+      <div>
+        <label for="filter-priority">Priority</label>
+        <select id="filter-priority">
+          <option value="">All priorities</option>
+          <option>P1</option><option>P2</option><option>P3</option><option>P4</option>
+        </select>
+      </div>
+      <div class="export-actions">
+        <button type="button" id="export-csv" disabled>Export CSV</button>
+        <button type="button" id="export-json" disabled>Export JSON</button>
+      </div>
+    </div>
+    <p id="results-empty" class="empty">Results will appear here. PII is masked before display and export.</p>
+    <div class="table-wrap">
+      <table id="results-table" hidden>
+        <caption class="visually-hidden">Triaged tickets with category, priority, sentiment, queue, SLA and extracted entities. Email and phone values are masked.</caption>
+        <thead>
+          <tr>
+            <th scope="col">ID</th><th scope="col">Ticket (masked)</th><th scope="col">Category</th>
+            <th scope="col">Priority</th><th scope="col">Sentiment</th><th scope="col">Queue · SLA</th><th scope="col">Entities</th>
+          </tr>
+        </thead>
+        <tbody id="results-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="how-heading">
+    <h2 id="how-heading">How it works — honestly</h2>
+    <p>This demo uses a transparent weighted-keyword (statistical scoring) classifier plus deterministic priority, SLA and routing rules — the same triage <em>shape</em> as the production LLM systems I have built (60% faster turnaround, 400+ man-hours/month saved), without pretending a browser demo is an LLM. Every decision is inspectable: hover a category for its confidence, and priority reasons are included in the JSON export.</p>
+    <p><strong>Production upgrade path:</strong> swap the scorer for a fine-tuned or hosted LLM classifier (or Azure AI Language custom classification), keep the masking/routing/SLA layer, and add human-in-the-loop review for low-confidence tickets. See the README for the full design.</p>
+  </section>
+</main>
+
+<footer class="wrap site-footer">
+  <p>Built by Kush Jain · MIT licensed · <a href="https://github.com/KushRJ/triageflow-ai">Source on GitHub</a> · <a href="https://kushrj.github.io">kushrj.github.io</a></p>
+</footer>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
